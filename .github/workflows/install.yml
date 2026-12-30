@@ -1,0 +1,27 @@
+name: Does the skill install?
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  openclaw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install OpenClaw
+        run: |
+          npm install -g openclaw@latest > npm.txt 2>&1 || { tail -5 npm.txt; echo "::error::OpenClaw did not install: $(tail -1 npm.txt)"; exit 1; }
+          echo "::notice::$(openclaw --version 2>&1 | tail -1)"
+      - name: Install the skill from this repository
+        run: |
+          timeout 200 openclaw skills install "git:${{ github.repository }}@${{ github.ref_name }}" > out.txt 2>&1; code=$?
+          cat out.txt; echo "::notice::install ended with $code: $(tail -4 out.txt | tr '\n' ' ' | cut -c1-500)"; exit $code
+      - name: See whether OpenClaw knows it
+        if: always()
+        run: |
+          timeout 120 openclaw skills info twirlip > info.txt 2>&1; code=$?
+          cat info.txt; echo "::notice::info ended with $code: $(head -12 info.txt | tr '\n' ' ' | cut -c1-600)"; exit $code
